@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import '../models/workout_model.dart';
 
@@ -325,15 +327,16 @@ Future<void> updateLikes(String workoutId) async {
     _originalSetCounts = _findWorkout(workoutId)?.exercises.map((e) => e.sets).toList() ?? [];
   }
 
-  //Saves routine data to completed routines collection and resets active routine
-  Future<bool> finishRoutine() async {
+  //Saves routine data to completed routines collection and resets active routine.
+  //Returns the id of the saved completed workout, or null if it wasn't saved.
+  Future<String?> finishRoutine() async {
     final workout = _findWorkout(_activeRoutineId);
     final startedAt = _routineStartedAt;
-    if (workout == null || startedAt == null) return false;
-    if (!isRoutineReady(workout.id!)) return false; //safety check
+    if (workout == null || startedAt == null) return null;
+    if (!isRoutineReady(workout.id!)) return null; //safety check
 
     final savedId = await Workout.saveCompletedWorkout(workout, startedAt, weightUnit);
-    if (savedId == null) return false;
+    if (savedId == null) return null;
     // Reset the exercises to their original set counts if changed during an active routine.
     for (var i = 0; i < workout.exercises.length; i++) {
       workout.exercises[i].resetSets(i < _originalSetCounts.length ? _originalSetCounts[i] : null);
@@ -347,7 +350,12 @@ Future<void> updateLikes(String workoutId) async {
     }
     _activeRoutineId = null;
     _routineStartedAt = null;
-    return true;
+    return savedId;
+  }
+
+  // Attaches an optional photo (JPEG bytes) to a completed workout saved by finishRoutine.
+  Future<bool> attachRoutinePhoto(String completedWorkoutId, Uint8List photoBytes) {
+    return Workout.attachPhotoToCompletedWorkout(completedWorkoutId, base64Encode(photoBytes));
   }
 
   // ---------------- exercise timer controls ----------------

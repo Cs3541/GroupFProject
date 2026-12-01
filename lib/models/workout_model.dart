@@ -241,6 +241,28 @@ static Future<String?> saveCompletedWorkout(Workout workout, DateTime startedAt,
       return docId;
 }
 
+// Keeping image resolution small due to firestore size limits. Other option is a paid plan.
+static const int maxPhotoBase64Length = 900 * 1024;
+
+// Attaches a photo encoded with base64 to the workout which has already been completed and logged.
+// Returns false if no user is signed in or the photo is too large to store.
+static Future<bool> attachPhotoToCompletedWorkout(String completedWorkoutId, String photoBase64) async {
+  final userId = _auth.currentUser?.uid;
+  if (userId == null) return false;
+  if (photoBase64.length > maxPhotoBase64Length) return false;
+
+  await _firestore
+      .collection('users')
+      .doc(userId)
+      .collection('completedWorkouts')
+      .doc(completedWorkoutId)
+      .update({
+        'photoBase64': photoBase64,
+        'photoAddedAt': FieldValue.serverTimestamp(),
+      });
+  return true;
+}
+
 // end
   static Future<void> deleteWorkout(String id) async {
     final userId = _auth.currentUser?.uid;
