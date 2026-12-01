@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -40,6 +43,23 @@ class Exercise {
       }
     }
     return Exercise(name: entry);
+  }
+
+  // Rebuilds an Exercise from the map written by toMap().
+  factory Exercise.fromMap(Map<String, dynamic> exerciseMap) {
+    return Exercise(
+      name: exerciseMap['name'] ?? '',
+      libraryExerciseId: exerciseMap['libraryExerciseId'],
+      sets: exerciseMap['sets'] ?? 3,
+      completedSets: exerciseMap['completedSets'] == null
+          ? null
+          : List<bool>.from(exerciseMap['completedSets'] ?? false),
+      setReps: (exerciseMap['setReps'] as List?)?.map((r) => (r as num?)?.toInt()).toList(),
+      setWeights: (exerciseMap['setWeights'] as List?)?.map((w) => (w as num?)?.toDouble()).toList(),
+      weight: exerciseMap['weight'],
+      isCompleted: exerciseMap['isCompleted'] ?? false,
+      durationSeconds: (exerciseMap['durationSeconds'] as num?)?.toInt(),
+    );
   }
 
   Map<String, dynamic> toMap() {
@@ -110,25 +130,9 @@ class Workout {
 
       // new stuff
       final exercisesData = data['exercises'] as List?;
-      final exercises = exercisesData?.map((exerciseData){
-        final exerciseMap = Map<String, dynamic>.from(exerciseData as Map);
-
-        return Exercise(
-          name: exerciseMap['name'] ?? '',
-          libraryExerciseId: exerciseMap['libraryExerciseId'],
-          sets: exerciseMap['sets'] ?? 3,
-          completedSets: exerciseMap['completedSets'] == null
-              ? null
-              : List<bool>.from(exerciseMap['completedSets'] ?? false),
-          //Adding the ability to save reps and weights
-          setReps: (exerciseMap['setReps'] as List?)?.map((r) => (r as num?)?.toInt()).toList(),
-          setWeights: (exerciseMap['setWeights'] as List?)?.map((w) => (w as num?)?.toDouble()).toList(),
-          weight: exerciseMap['weight'],
-          isCompleted: exerciseMap['isCompleted'] ?? false,
-          // older saved exercises won't have this field, so it stays null
-          durationSeconds: (exerciseMap['durationSeconds'] as num?)?.toInt(),
-        );
-      }).toList();
+      final exercises = exercisesData
+          ?.map((exerciseData) => Exercise.fromMap(Map<String, dynamic>.from(exerciseData as Map)))
+          .toList();
 
       //end new 
       return Workout(
@@ -269,6 +273,89 @@ static Future<bool> attachPhotoToCompletedWorkout(String completedWorkoutId, Str
     if (userId == null) return;
 
     await _userWorkoutsRef(userId).doc(id).delete();
+  }
+}
+
+
+// ---------------- Completed Workouts Gallery----------------
+//New class for viewing completed workouts. 
+class CompletedWorkout {
+  final String id;
+  final String workoutType;
+  final String? workoutGroup;
+  final DateTime completedAt;
+  final int durationSeconds;
+  final int totalSets;
+  final int setsCompleted;
+  final String weightUnit;
+  final List<Exercise> exercises;
+  // Decoded once here so the gallery doesn't re-decode the photo on every rebuild.
+  final Uint8List? photoBytes;
+
+  CompletedWorkout({
+    required this.id,
+    required this.workoutType,
+    this.workoutGroup,
+    required this.completedAt,
+    required this.durationSeconds,
+    required this.totalSets,
+    required this.setsCompleted,
+    required this.weightUnit,
+    required this.exercises,
+    this.photoBytes,
+  });
+
+  static final _firestore = FirebaseFirestore.instance;
+  static final _auth = FirebaseAuth.instance;
+
+  factory CompletedWorkout.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    final photoBase64 = data['photoBase64'] as String?;
+    Uint8List? photoBytes;
+    if (photoBase64 != null && photoBase64.isNotEmpty) {
+      try {
+        photoBytes = base64Decode(photoBase64);
+      } on FormatException {
+        photoBytes = null; // a corrupt photo just shows the placeholder
+      }
+    }
+
+    return CompletedWorkout(
+      id: doc.id,
+      workoutType: data['workoutType'] ?? '',
+      workoutGroup: data['workoutGroup'],
+      completedAt: (data['completedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      durationSeconds: (data['durationSeconds'] as num?)?.toInt() ?? 0,
+      totalSets: (data['totalSets'] as num?)?.toInt() ?? 0,
+      setsCompleted: (data['setsCompleted'] as num?)?.toInt() ?? 0,
+      weightUnit: data['weightUnit'] ?? 'kg',
+      exercises: (data['exercises'] as List? ?? [])
+          .map((e) => Exercise.fromMap(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      photoBytes: photoBytes,
+    );
+  }
+
+  static Future<({List<CompletedWorkout> workouts, DocumentSnapshot? lastDoc})> fetchPage({
+    DocumentSnapshot? startAfter,
+    int limit = 20,
+  }) async {
+    final userId = _auth.currentUser?.uid;
+    if (userId == null) return (workouts: <CompletedWorkout>[], lastDoc: null);
+
+    Query<Map<String, dynamic>> query = _firestore
+        .collection('users')
+        .doc(userId)
+        .collection('completedWorkouts')
+        .orderBy('completedAt', descending: true)
+        .limit(limit);
+    if (startAfter != null) query = query.startAfterDocument(startAfter);
+
+    final snapshot = await query.get();
+    return (
+      workouts: snapshot.docs.map(CompletedWorkout.fromFirestore).toList(),
+      lastDoc: snapshot.docs.isEmpty ? null : snapshot.docs.last,
+    );
   }
 }
 

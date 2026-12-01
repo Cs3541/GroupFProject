@@ -4,6 +4,7 @@ import '../presenters/workout_presenter.dart';
 // only the library search widget; both files have a WorkoutRoutineScreen class
 import '../views/workout_routine_view.dart' show ExerciseLibrarySearch, ExerciseDetailScreen;
 import '../models/workout_model.dart';
+import 'past_workouts_screen.dart';
 
 
 class WorkoutRoutineScreen extends StatefulWidget {
@@ -652,7 +653,15 @@ void initState() {
             ),
           ),
         ),
-
+          //New button toggles to past workout gallery screen.
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'View past workouts',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PastWorkoutsScreen()),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () => _showAddWorkoutDialog(),
