@@ -655,7 +655,7 @@ void initState() {
         ),
           //New button toggles to past workout gallery screen.
           IconButton(
-            icon: const Icon(Icons.history),
+            icon: const Icon(Icons.browse_gallery_rounded),
             tooltip: 'View past workouts',
             onPressed: () => Navigator.push(
               context,
