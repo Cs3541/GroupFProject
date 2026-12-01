@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../models/exercise_log_model.dart';
-import '../presenters/goals_presenter.dart';
 import '../models/goal_model.dart';
-import '../views/goals_view.dart';
 import '../models/workout_model.dart';
+import '../presenters/goals_presenter.dart';
+import '../views/goals_view.dart';
 
 class GoalsScreen extends StatefulWidget {
   const GoalsScreen({super.key});
@@ -13,23 +13,24 @@ class GoalsScreen extends StatefulWidget {
   State<GoalsScreen> createState() => _GoalsScreenState();
 }
 
-// The State class implements the GoalsView contract
 class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
   late GoalsPresenter _presenter;
 
   bool _isLoading = true;
   List<MetricGoal> _metricGoals = [];
-  List<HabitGoal> _habitGoals = [];
+  List<HabitGoal> _dailyHabitGoals = [];
+  List<HabitGoal> _weeklyHabitGoals = [];
+  List<HabitGoal> _oneOffHabitGoals = [];
   List<LibraryExercise> _exerciseLibrary = [];
 
   @override
   void initState() {
     super.initState();
-    // Inject view and repository into the presenter.
+    final logRepo = FirestoreExerciseLogRepository();
     _presenter = GoalsPresenter(
       this,
-      FirestoreGoalsRepository(FirestoreExerciseLogRepository()),
-      FirestoreExerciseLogRepository(),
+      FirestoreGoalsRepository(logRepo),
+      logRepo,
     );
     _presenter.loadGoals();
   }
@@ -38,37 +39,53 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
 
   @override
   void showLoading() {
+    if (!mounted) return;
     setState(() => _isLoading = true);
   }
 
   @override
   void hideLoading() {
+    if (!mounted) return;
     setState(() => _isLoading = false);
   }
 
   @override
   void displayMetricGoals(List<MetricGoal> goals) {
+    if (!mounted) return;
     setState(() => _metricGoals = goals);
   }
 
   @override
-  void displayAchievementGoals(List<HabitGoal> achievements) {
-    setState(() => _habitGoals = achievements);
+  void displayHabitGoals(List<HabitGoal> goals) {
+    if (!mounted) return;
+    setState(() {
+      _dailyHabitGoals = goals
+          .where((g) => g.frequency == GoalFrequency.daily)
+          .toList();
+      _weeklyHabitGoals = goals
+          .where((g) => g.frequency == GoalFrequency.weekly)
+          .toList();
+      _oneOffHabitGoals = goals
+          .where((g) => g.frequency == GoalFrequency.once)
+          .toList();
+    });
   }
 
   @override
   void onGoalUpdated(String goalId) {
-    // Force a UI refresh if the presenter updates a specific goal's local state
+    if (!mounted) return;
     setState(() {});
   }
 
   @override
   void displayExerciseLibrary(List<LibraryExercise> exercises) {
+    if (!mounted) return;
     setState(() => _exerciseLibrary = exercises);
   }
 
   @override
   void showError(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message, style: const TextStyle(color: Colors.white)),
@@ -77,13 +94,28 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
     );
   }
 
+  DateTime _defaultDueDate(GoalFrequency frequency) {
+    final now = DateTime.now();
+    switch (frequency) {
+      case GoalFrequency.daily:
+        return DateTime(now.year, now.month, now.day, 23, 59);
+      case GoalFrequency.weekly:
+      case GoalFrequency.once:
+        final weekOut = now.add(const Duration(days: 6));
+        return DateTime(weekOut.year, weekOut.month, weekOut.day, 23, 59);
+    }
+  }
+
+  String _formatDate(DateTime date) => '${date.month}/${date.day}/${date.year}';
+
   void _showAddGoalDialog() {
     final titleController = TextEditingController();
     final targetController = TextEditingController();
     final unitController = TextEditingController();
     bool isMetric = true;
     LibraryExercise? selectedExercise;
-    String selectedFrequency = 'daily';
+    GoalFrequency selectedFrequency = GoalFrequency.daily;
+    DateTime selectedDueDate = _defaultDueDate(selectedFrequency);
 
     showDialog(
       context: context,
@@ -95,6 +127,7 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SegmentedButton<bool>(
                       segments: const [
@@ -103,7 +136,13 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
                       ],
                       selected: {isMetric},
                       onSelectionChanged: (Set<bool> newSelection) {
-                        setDialogState(() => isMetric = newSelection.first);
+                        setDialogState(() {
+                          isMetric = newSelection.first;
+                          selectedFrequency = isMetric
+                              ? GoalFrequency.weekly
+                              : GoalFrequency.daily;
+                          selectedDueDate = _defaultDueDate(selectedFrequency);
+                        });
                       },
                     ),
                     const SizedBox(height: 16),
@@ -162,20 +201,59 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
                           labelText: 'Habit Title (e.g. Stretch 10 mins)',
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(value: 'daily', label: Text('Daily')),
-                          ButtonSegment(value: 'weekly', label: Text('Weekly')),
-                        ],
-                        selected: {selectedFrequency},
-                        onSelectionChanged: (Set<String> newSelection) {
-                          setDialogState(
-                            () => selectedFrequency = newSelection.first,
-                          );
-                        },
-                      ),
                     ],
+                    const SizedBox(height: 16),
+                    SegmentedButton<GoalFrequency>(
+                      segments: const [
+                        ButtonSegment(
+                          value: GoalFrequency.once,
+                          label: Text('Once'),
+                        ),
+                        ButtonSegment(
+                          value: GoalFrequency.daily,
+                          label: Text('Daily'),
+                        ),
+                        ButtonSegment(
+                          value: GoalFrequency.weekly,
+                          label: Text('Weekly'),
+                        ),
+                      ],
+                      selected: {selectedFrequency},
+                      onSelectionChanged: (Set<GoalFrequency> newSelection) {
+                        setDialogState(() {
+                          selectedFrequency = newSelection.first;
+                          selectedDueDate = _defaultDueDate(selectedFrequency);
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.calendar_today, size: 18),
+                      label: Text('Due: ${_formatDate(selectedDueDate)}'),
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: selectedDueDate,
+                          firstDate: DateTime.now().subtract(
+                            const Duration(days: 1),
+                          ),
+                          lastDate: DateTime.now().add(
+                            const Duration(days: 365 * 2),
+                          ),
+                        );
+                        if (picked != null) {
+                          setDialogState(() {
+                            selectedDueDate = DateTime(
+                              picked.year,
+                              picked.month,
+                              picked.day,
+                              23,
+                              59,
+                            );
+                          });
+                        }
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -195,15 +273,21 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
                       if (unit.isEmpty) return;
 
                       _presenter.addMetricGoal(
-                        selectedExercise!.id,
-                        selectedExercise!.name,
-                        target,
-                        unit,
+                        libraryExerciseId: selectedExercise!.id,
+                        title: selectedExercise!.name,
+                        targetValue: target,
+                        unit: unit,
+                        dueDate: selectedDueDate,
+                        frequency: selectedFrequency,
                       );
                     } else {
                       final title = titleController.text.trim();
                       if (title.isEmpty) return;
-                      _presenter.addHabitGoal(title, selectedFrequency);
+                      _presenter.addHabitGoal(
+                        title: title,
+                        frequency: selectedFrequency,
+                        dueDate: selectedDueDate,
+                      );
                     }
                     Navigator.pop(context);
                   },
@@ -217,6 +301,92 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
     );
   }
 
+  Future<bool?> _confirmDeleteGoal() {
+    return showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Delete Goal'),
+          content: const Text('Are you sure you want to delete this goal?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              child: const Text(
+                'Delete',
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildHabitSection(String heading, List<HabitGoal> goals) {
+    if (goals.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: Text(
+            heading,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+        ),
+        Card(
+          elevation: 2,
+          child: Column(
+            children: goals
+                .map(
+                  (goal) => Dismissible(
+                    key: Key('habit_${goal.id}'),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      color: Colors.red,
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 20.0),
+                      child: const Icon(Icons.delete, color: Colors.white),
+                    ),
+                    confirmDismiss: (_) => _confirmDeleteGoal(),
+                    onDismissed: (_) =>
+                        _presenter.deleteGoal(goal.id, isMetric: false),
+                    child: CheckboxListTile(
+                      title: Text(
+                        goal.title,
+                        style: TextStyle(
+                          decoration: goal.isCompleted
+                              ? TextDecoration.lineThrough
+                              : null,
+                          color: goal.isCompleted
+                              ? Colors.grey
+                              : Colors.black87,
+                        ),
+                      ),
+                      subtitle: Text('Due ${_formatDate(goal.dueDate)}'),
+                      value: goal.isCompleted,
+                      onChanged: (bool? value) {
+                        if (value != null) {
+                          _presenter.toggleHabitGoal(goal.id, value);
+                        }
+                      },
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
   // --- UI Build Method ---
 
   @override
@@ -224,6 +394,7 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
     return Scaffold(
       appBar: AppBar(title: const Text('My Goals'), centerTitle: true),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'goals_screen_fab',
         onPressed: _showAddGoalDialog,
         child: const Icon(Icons.add),
       ),
@@ -244,10 +415,18 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
                       ),
                     ),
                   ),
-                  // Build Metric Goal Cards with Progress Bars
+                  if (_metricGoals.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8.0),
+                      child: Text(
+                        'No metric goals yet. Tap + to create one.',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
                   ..._metricGoals.map((goal) {
-                    final progress = (goal.currentValue / goal.targetValue)
-                        .clamp(0.0, 1.0);
+                    final progress = goal.targetValue > 0
+                        ? (goal.currentValue / goal.targetValue).clamp(0.0, 1.0)
+                        : 0.0;
                     return Dismissible(
                       key: Key('metric_${goal.id}'),
                       direction: DismissDirection.endToStart,
@@ -257,38 +436,8 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
                         padding: const EdgeInsets.only(right: 20.0),
                         child: const Icon(Icons.delete, color: Colors.white),
                       ),
-                      confirmDismiss: (direction) async {
-                        return await showDialog(
-                          context: context,
-                          builder: (BuildContext context) {
-                            return AlertDialog(
-                              title: const Text("Delete Goal"),
-                              content: const Text(
-                                "Are you sure you want to delete this goal?",
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(context).pop(false),
-                                  child: const Text("Cancel"),
-                                ),
-                                ElevatedButton(
-                                  onPressed: () =>
-                                      Navigator.of(context).pop(true),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.red,
-                                  ),
-                                  child: const Text(
-                                    "Delete",
-                                    style: TextStyle(color: Colors.white),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      },
-                      onDismissed: (direction) =>
+                      confirmDismiss: (_) => _confirmDeleteGoal(),
+                      onDismissed: (_) =>
                           _presenter.deleteGoal(goal.id, isMetric: true),
                       child: Card(
                         elevation: 2,
@@ -302,16 +451,26 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    goal.title,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
+                                  Expanded(
+                                    child: Text(
+                                      goal.title,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                   Text(
                                     '${goal.currentValue} / ${goal.targetValue} ${goal.unit}',
                                   ),
                                 ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${goal.frequency.name.toUpperCase()} • Due ${_formatDate(goal.dueDate)}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
                               ),
                               const SizedBox(height: 12),
                               LinearProgressIndicator(value: progress),
@@ -321,98 +480,9 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
                       ),
                     );
                   }),
-
-                  const SizedBox(height: 24),
-
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 8.0),
-                    child: Text(
-                      'Weekly Achievements',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  // Build Habit Goals Checklist in a single unified Card
-                  Card(
-                    elevation: 2,
-                    child: Column(
-                      children: _habitGoals
-                          .map(
-                            (goal) => Dismissible(
-                              key: Key('habit_${goal.id}'),
-                              direction: DismissDirection.endToStart,
-                              background: Container(
-                                color: Colors.red,
-                                alignment: Alignment.centerRight,
-                                padding: const EdgeInsets.only(right: 20.0),
-                                child: const Icon(
-                                  Icons.delete,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              confirmDismiss: (direction) async {
-                                return await showDialog(
-                                  context: context,
-                                  builder: (BuildContext context) {
-                                    return AlertDialog(
-                                      title: const Text("Delete Goal"),
-                                      content: const Text(
-                                        "Are you sure you want to delete this achievement?",
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              Navigator.of(context).pop(false),
-                                          child: const Text("Cancel"),
-                                        ),
-                                        ElevatedButton(
-                                          onPressed: () =>
-                                              Navigator.of(context).pop(true),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: Colors.red,
-                                          ),
-                                          child: const Text(
-                                            "Delete",
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                );
-                              },
-                              onDismissed: (direction) => _presenter.deleteGoal(
-                                goal.id,
-                                isMetric: false,
-                              ),
-                              child: CheckboxListTile(
-                                title: Text(
-                                  goal.title,
-                                  style: TextStyle(
-                                    decoration: goal.isCompleted
-                                        ? TextDecoration.lineThrough
-                                        : null,
-                                    color: goal.isCompleted
-                                        ? Colors.grey
-                                        : Colors.black87,
-                                  ),
-                                ),
-                                value: goal.isCompleted,
-                                onChanged: (bool? value) {
-                                  if (value != null) {
-                                    _presenter.toggleHabitGoal(goal.id, value);
-                                  }
-                                },
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ),
+                  _buildHabitSection('Daily Goals', _dailyHabitGoals),
+                  _buildHabitSection('Weekly Goals', _weeklyHabitGoals),
+                  _buildHabitSection('One-Time Goals', _oneOffHabitGoals),
                 ],
               ),
             ),

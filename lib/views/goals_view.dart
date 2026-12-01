@@ -13,7 +13,7 @@ abstract class GoalsView {
   void displayMetricGoals(List<MetricGoal> goals);
 
   // for required "goal achievement section for things they did"
-  void displayAchievementGoals(List<HabitGoal> achievements);
+  void displayHabitGoals(List<HabitGoal> goals);
 
   void onGoalUpdated(String goalId);
   void showError(String message);
