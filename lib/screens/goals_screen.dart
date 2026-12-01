@@ -204,18 +204,29 @@ class _GoalsScreenState extends State<GoalsScreen> implements GoalsView {
                     ],
                     const SizedBox(height: 16),
                     SegmentedButton<GoalFrequency>(
+                      showSelectedIcon: false,
+                      style: SegmentedButton.styleFrom(
+                        selectedBackgroundColor: Theme.of(context)
+                            .colorScheme
+                            .primary,
+                        selectedForegroundColor: Theme.of(context)
+                            .colorScheme
+                            .onPrimary,
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
                       segments: const [
                         ButtonSegment(
                           value: GoalFrequency.once,
-                          label: Text('Once'),
+                          label: Text('Once', maxLines: 1, softWrap: false),
                         ),
                         ButtonSegment(
                           value: GoalFrequency.daily,
-                          label: Text('Daily'),
+                          label: Text('Daily', maxLines: 1, softWrap: false),
                         ),
                         ButtonSegment(
                           value: GoalFrequency.weekly,
-                          label: Text('Weekly'),
+                          label: Text('Weekly', maxLines: 1, softWrap: false),
                         ),
                       ],
                       selected: {selectedFrequency},
