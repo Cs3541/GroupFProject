@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../widgets/calendar_strip_widget.dart';
 import '../presenters/calendar_presenter.dart';
 import '../widgets/main_widget.dart';
+import '../models/date_model.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,6 +15,29 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final CalendarPresenter _calendarPresenter = CalendarPresenter();
+  final WorkoutDatesRepository _datesRepo = FirestoreWorkoutDatesRepository();
+
+  WorkoutDates _workoutDates = const WorkoutDates.empty();
+
+  @override
+  void initState(){
+    super.initState();
+    _loadWorkoutDates();
+  }
+  //loads the immidiate week on strip 
+  //plus the week ahead as well as the week behind
+  Future<void> _loadWorkoutDates() async {
+    final page = _calendarPresenter.pageOffset;
+    final start = _calendarPresenter.daysForPage(page - 1).first;
+    final end = _calendarPresenter.daysForPage(page + 1).last;
+    try {
+      final dates = await _datesRepo.getWorkoutDates(start, end);
+      if (mounted) setState(() => _workoutDates = dates);
+    } catch (e) {
+      debugPrint('Failed to load workout dates: $e');
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +49,11 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             CalendarStrip(
               presenter: _calendarPresenter,
-              onDaySelected: (_) => setState(() {}),
+              isMarked: _workoutDates.hasWorkoutOn,
+              onDaySelected: (_){
+                setState(() {});
+              _loadWorkoutDates();
+              } 
             ),
             const SizedBox(height: 16),
             MainWidgetList(
@@ -34,10 +62,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 24),
             //Temp text box that reflects the return dateGiven from presenter
-            Text(
-              _calendarPresenter.selectedDayLabel,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-            ),
           ],
         ),
       ),
