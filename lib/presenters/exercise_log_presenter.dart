@@ -62,6 +62,7 @@ class ExerciseLogPresenter {
     double? weight,
     double? distance,
     double? durationMinutes,
+    String? calorieProfileId,
   }) async {
     final hasValidMetric =
         (sets ?? 0) > 0 ||
@@ -87,6 +88,7 @@ class ExerciseLogPresenter {
         weight: weight,
         distance: distance,
         durationMinutes: durationMinutes,
+        calorieProfileId: calorieProfileId,
       );
 
       _logs.insert(
@@ -144,23 +146,28 @@ class ExerciseLogPresenter {
     return null;
   }
 
-  void detachView() {
-    _view = null;
+  Future<ExerciseLog?> getDailySteps(DateTime day) {
+    return _exerciseLogRepository.getDailySteps(day);
   }
 
-  Future<void> logRoutine(Workout workout) async {
-    if (workout.exercises.isEmpty) {
-      _view?.showError('This routine has no exercises to log.');
-      return;
-    }
+  Future<void> saveDailySteps({
+    required DateTime day,
+    required int steps,
+  }) async {
+    final log = await _exerciseLogRepository.saveDailySteps(
+      day: day,
+      steps: steps,
+    );
 
-    try {
-      await _exerciseLogRepository.addRoutineLogs(workout);
-      _logs = await _exerciseLogRepository.getAllLogs();
-      _view?.displayRecentLogs(_logs);
-      _view?.onLogSaved();
-    } catch (e) {
-      _view?.showError('Failed to log routine: $e');
-    }
+    _logs.removeWhere((existing) => existing.id == log.id);
+    _logs.add(log);
+    _logs.sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
+
+    _view?.displayRecentLogs(_logs);
+    _view?.onLogSaved();
+  }
+
+  void detachView() {
+    _view = null;
   }
 }

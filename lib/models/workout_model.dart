@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-// this is some new items that have been added to show individual excersizes within the workout. 
+import 'calorie_calculator_model.dart';
+
+// this is some new items that have been added to show individual excersizes within the workout.
 class Exercise {
   String name;
   String? libraryExerciseId;
@@ -134,7 +136,7 @@ class Workout {
           ?.map((exerciseData) => Exercise.fromMap(Map<String, dynamic>.from(exerciseData as Map)))
           .toList();
 
-      //end new 
+      //end new
       return Workout(
         id: doc.id,
         workoutType: data['workoutType'] ?? '',
@@ -151,7 +153,7 @@ class Workout {
       );
     }).toList();
   }
-// edited to add workout groups and exercise names. 
+// edited to add workout groups and exercise names.
   static Future<String?> addWorkout(String workoutType, int duration, {String? workoutGroup, List<Exercise> exercises = const [],}) async {
     final userId = _auth.currentUser?.uid;
     if (userId == null) return null;
@@ -193,7 +195,7 @@ class Workout {
   ) async {
     final userId = _auth.currentUser?.uid;
     if (userId == null) return;
-    
+
     final exerciseData = exercises.map((exercise) => exercise.toMap()).toList();
     await _userWorkoutsRef(userId).doc(workoutId).update({'exercises': exerciseData});
   }
@@ -221,28 +223,87 @@ static Future<String?> saveCompletedWorkout(Workout workout, DateTime startedAt,
   final completedAt = DateTime.now();
   final totalSets = workout.exercises.fold<int>(0, (total, e) => total + e.sets);
   final setsCompleted = workout.exercises.fold<int>(0, (total, e) => total + e.completedSets.where((done) => done).length);
-  //Changing the way the name of the workout is saved to the completed workouts collection. 
+  //Changing the way the name of the workout is saved to the completed workouts collection.
   final safeName = workout.workoutType.trim().replaceAll('/', '-');
-  final docId = '${safeName}_${completedAt.toIso8601String().split('.').first}';
-  await _firestore
-      .collection('users')
-      .doc(userId)
-      .collection('completedWorkouts')
-      .doc(docId)
-      .set({
-        'routineId': workout.id,
-        'workoutType': workout.workoutType,
-        'workoutGroup': workout.workoutGroup,
-        'startedAt': Timestamp.fromDate(startedAt),
-        'completedAt': Timestamp.fromDate(completedAt),
-        'durationSeconds': completedAt.difference(startedAt).inSeconds,
-        'totalSets': totalSets,
-        'setsCompleted': setsCompleted,
-        'weightUnit': weightUnit,
-        'exercises': workout.exercises.map((exercise) => exercise.toMap()).toList(),
-      });
+  final docId = '${workout.id ?? safeName}_${startedAt.microsecondsSinceEpoch}';
 
-      return docId;
+  final exerciseData = workout.exercises.map((exercise) {
+    return <String, dynamic>{
+      ...exercise.toMap(),
+      'completedSets': List<bool>.from(exercise.completedSets),
+      'setReps': List<int?>.from(exercise.setReps),
+      'setWeights': List<double?>.from(exercise.setWeights),
+    };
+  }).toList();
+
+  final record = <String, dynamic>{
+    'routineId': workout.id,
+    'workoutType': workout.workoutType,
+    'workoutGroup': workout.workoutGroup,
+    'startedAt': Timestamp.fromDate(startedAt),
+    'completedAt': Timestamp.fromDate(completedAt),
+    'durationSeconds': completedAt.difference(startedAt).inSeconds,
+    'totalSets': totalSets,
+    'setsCompleted': setsCompleted,
+    'weightUnit': weightUnit,
+    'exercises': exerciseData,
+  };
+
+  final userRef = _firestore.collection('users').doc(userId);
+  final completedRef = userRef.collection('completedWorkouts').doc(docId);
+
+  try {
+    await _firestore.runTransaction<void>((transaction) async {
+      final existing = await transaction.get(completedRef);
+      if (existing.exists) return;
+
+      final profile = await transaction.get(userRef);
+      final storedWeight = profile.data()?['weightKg'];
+      final profileIds = <String?>[];
+      final resolvedProfiles = <String, String?>{};
+
+      for (final exercise in exerciseData) {
+        final completed = exercise['completedSets'] as List<bool>;
+        if (!completed.any((done) => done)) continue;
+
+        final id = exercise['libraryExerciseId'] as String?;
+
+        if (id == null || id.isEmpty) {
+          profileIds.add(null);
+          continue;
+        }
+
+        if (!resolvedProfiles.containsKey(id)) {
+          final libraryRef = _firestore.collection('exercises').doc(id);
+          final libraryEntry = await transaction.get(libraryRef);
+          final category = libraryEntry.data()?['category'];
+
+          resolvedProfiles[id] = CalorieCalculator.profileIdFor(
+            exerciseId: id,
+            category: category is String ? category : null,
+          );
+        }
+
+        profileIds.add(resolvedProfiles[id]);
+      }
+
+      final estimate = CalorieCalculator.estimateRoutine(
+        bodyWeightKg:
+            storedWeight is num ? storedWeight.toDouble() : null,
+        durationSeconds: completedAt.difference(startedAt).inSeconds,
+        profileIds: profileIds,
+      );
+
+      transaction.set(completedRef, {
+        ...record,
+        ...estimate,
+      });
+    });
+  } on FirebaseException {
+    return null;
+  }
+
+  return docId;
 }
 
 // Keeping image resolution small due to firestore size limits. Other option is a paid plan.
@@ -358,6 +419,7 @@ class CompletedWorkout {
     );
   }
 }
+
 
 
 
