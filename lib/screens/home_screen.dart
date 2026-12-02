@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {});
     };
     _workoutStreakPresenter.startListening();
+    _loadWorkoutDates();
   }
 
   @override
@@ -33,16 +34,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _workoutStreakPresenter.stopListening();
     super.dispose();
   }
+
   final WorkoutDatesRepository _datesRepo = FirestoreWorkoutDatesRepository();
 
   WorkoutDates _workoutDates = const WorkoutDates.empty();
 
-  @override
-  void initState(){
-    super.initState();
-    _loadWorkoutDates();
-  }
-  //loads the immidiate week on strip 
+  //loads the immidiate week on strip
   //plus the week ahead as well as the week behind
   Future<void> _loadWorkoutDates() async {
     final page = _calendarPresenter.pageOffset;
@@ -56,27 +53,29 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard'),
-      actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 16.0),
-          child: Row(
-            children: [
-              const Icon(Icons.whatshot, color: Colors.orange),
-              const SizedBox(width: 4),
-              Text(
-                '${_workoutStreakPresenter.currentStreak}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-
-            ],
+      appBar: AppBar(
+        title: const Text('Dashboard'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16.0),
+            child: Row(
+              children: [
+                const Icon(Icons.whatshot, color: Colors.orange),
+                const SizedBox(width: 4),
+                Text(
+                  '${_workoutStreakPresenter.currentStreak}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -85,10 +84,10 @@ class _HomeScreenState extends State<HomeScreen> {
             CalendarStrip(
               presenter: _calendarPresenter,
               isMarked: _workoutDates.hasWorkoutOn,
-              onDaySelected: (_){
+              onDaySelected: (_) {
                 setState(() {});
-              _loadWorkoutDates();
-              } 
+                _loadWorkoutDates();
+              },
             ),
             const SizedBox(height: 16),
             MainWidgetList(
