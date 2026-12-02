@@ -27,7 +27,7 @@ class MainWidgetList extends StatelessWidget {
       label: 'Calories',
       page: CaloriesGraph(selectedDay: selectedDay),
     ),
-    const MainWidget(label: 'Weight', page: GoalsProgressPage()),
+    const MainWidget(label: 'Streaks', page: StreakPage()),
     const MainWidget(label: 'Strength', page: StrengthPlaceholder()),
   ];
   @override
