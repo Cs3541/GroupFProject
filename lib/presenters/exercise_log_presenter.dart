@@ -51,6 +51,7 @@ class ExerciseLogPresenter {
     double? weight,
     double? distance,
     double? durationMinutes,
+    String? calorieProfileId,
   }) async {
     final hasValidMetric =
         (sets ?? 0) > 0 ||
@@ -76,6 +77,7 @@ class ExerciseLogPresenter {
         weight: weight,
         distance: distance,
         durationMinutes: durationMinutes,
+        calorieProfileId: calorieProfileId,
       );
 
       _logs.insert(
@@ -131,6 +133,27 @@ class ExerciseLogPresenter {
       }
     }
     return null;
+  }
+
+  Future<ExerciseLog?> getDailySteps(DateTime day) {
+    return _exerciseLogRepository.getDailySteps(day);
+  }
+
+  Future<void> saveDailySteps({
+    required DateTime day,
+    required int steps,
+  }) async {
+    final log = await _exerciseLogRepository.saveDailySteps(
+      day: day,
+      steps: steps,
+    );
+
+    _logs.removeWhere((existing) => existing.id == log.id);
+    _logs.add(log);
+    _logs.sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
+
+    _view?.displayRecentLogs(_logs);
+    _view?.onLogSaved();
   }
 
   void detachView() {

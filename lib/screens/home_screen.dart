@@ -58,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 16),
             MainWidgetList(
               selectedDayLabel: _calendarPresenter.selectedDayShortLabel,
+              selectedDay: _calendarPresenter.selectedDay,
               aspectRatio: 1.6,
             ),
             const SizedBox(height: 24),

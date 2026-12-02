@@ -14,6 +14,8 @@ class ProgressGraph extends StatelessWidget {
     required this.maxY,
     required this.yInterval,
     this.isBarChart = false,
+    this.badgeLabel = 'Sample data',
+    this.emptyMessage,
   });
 
   final String title;
@@ -26,6 +28,8 @@ class ProgressGraph extends StatelessWidget {
   final double maxY;
   final double yInterval;
   final bool isBarChart;
+  final String badgeLabel;
+  final String? emptyMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +188,7 @@ class ProgressGraph extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  'Sample data',
+                  badgeLabel,
                   style: TextStyle(
                     fontSize: 11,
                     color: color,
@@ -210,7 +214,14 @@ class ProgressGraph extends StatelessWidget {
           const SizedBox(height: 24),
           SizedBox(
             height: 210,
-            child: chart,
+            child: emptyMessage == null
+                ? chart
+                : Center(
+                    child: Text(
+                      emptyMessage!,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
           ),
         ],
       ),
