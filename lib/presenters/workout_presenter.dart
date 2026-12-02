@@ -406,15 +406,15 @@ class WorkoutPresenter {
   Future<String?> finishRoutine() async {
     final workout = _findWorkout(_activeRoutineId);
     final startedAt = _routineStartedAt;
-    if (workout == null || startedAt == null) return false;
-    if (!isRoutineReady(workout.id!)) return false;
+    if (workout == null || startedAt == null) return null;
+    if (!isRoutineReady(workout.id!)) return null;
 
     final savedId = await Workout.saveCompletedWorkout(
       workout,
       startedAt,
       weightUnit,
     );
-    if (savedId == null) return false;
+    if (savedId == null) return null;
 
     // write exercise logs to users/{uid}/exercise_logs BEFORE resetSets wipes setReps/setWeights
     await _exerciseLogRepository.addRoutineLogs(workout);
