@@ -13,13 +13,22 @@ class MainWidget{
 class MainWidgetList extends StatelessWidget {
   final String selectedDayLabel;
   final double aspectRatio;
+  final DateTime selectedDay;
 
-  const MainWidgetList({super.key, required this.selectedDayLabel, this.aspectRatio = 1.6});
+  const MainWidgetList({
+    super.key,
+    required this.selectedDayLabel,
+    required this.selectedDay,
+    this.aspectRatio = 1.6,
+  });
 
-  List<MainWidget> _buildTabs() => const [
-    MainWidget(label: 'Calories', page: CaloriesGraph()),
-    MainWidget(label: 'Weight', page: GoalsProgressPage()),
-    MainWidget(label: 'Strength', page: StrengthPlaceholder()),
+  List<MainWidget> _buildTabs() => [
+    MainWidget(
+      label: 'Calories',
+      page: CaloriesGraph(selectedDay: selectedDay),
+    ),
+    const MainWidget(label: 'Weight', page: GoalsProgressPage()),
+    const MainWidget(label: 'Strength', page: StrengthPlaceholder()),
   ];
   @override
   Widget build(BuildContext context){
@@ -68,7 +77,7 @@ class MainWidgetList extends StatelessWidget {
               labelColor: Colors.white,
               unselectedLabelColor: Colors.black,
               labelStyle: const TextStyle(fontWeight: FontWeight.w600),
-              splashBorderRadius: BorderRadius.circular(12), 
+              splashBorderRadius: BorderRadius.circular(12),
             ),
           ),
         ],

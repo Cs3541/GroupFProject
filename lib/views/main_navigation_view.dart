@@ -23,7 +23,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget _getScreen(NavTab tab) {
     switch (tab) {
       case NavTab.home:
-        return HomeScreen(key: ValueKey('home_$_refreshCounter'));
+        return const HomeScreen();
       case NavTab.goals:
         return GoalsScreen(key: ValueKey('goals_$_refreshCounter'));
       case NavTab.routines:
