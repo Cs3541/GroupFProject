@@ -1,8 +1,15 @@
 import 'dart:async';
 
 import '../models/workout_model.dart';
+import '../models/exercise_log_model.dart';
 
 class WorkoutPresenter {
+  final ExerciseLogRepository _exerciseLogRepository;
+
+  WorkoutPresenter({ExerciseLogRepository? exerciseLogRepository})
+    : _exerciseLogRepository =
+          exerciseLogRepository ?? FirestoreExerciseLogRepository();
+
   final List<Workout> _workouts = [];
 
   List<Workout> get workouts => _workouts;
@@ -11,7 +18,8 @@ class WorkoutPresenter {
   final Map<String, Exercise> _selectedExercises = {};
   String? _activeRoutineId; //keeps track of which routine is active
   DateTime? _routineStartedAt; //timestamp start of routine
-  String weightUnit = 'kg'; // fetches user's preferred weight unit; metric/kg by default
+  String weightUnit =
+      'kg'; // fetches user's preferred weight unit; metric/kg by default
   List<int> _originalSetCounts = []; //keeps track of original set counts for exercises in an active routine
 
   bool isRoutineActive(String workoutId) => _activeRoutineId == workoutId;
@@ -35,12 +43,15 @@ class WorkoutPresenter {
   Exercise? get activeExercise {
     final workout = _findWorkout(_activeWorkoutId);
     final index = _activeExerciseIndex;
-    if (workout == null || index == null || index >= workout.exercises.length) return null;
+    if (workout == null || index == null || index >= workout.exercises.length)
+      return null;
     return workout.exercises[index];
   }
 
   bool isExerciseActive(String? workoutId, int exerciseIndex) =>
-      workoutId != null && workoutId == _activeWorkoutId && exerciseIndex == _activeExerciseIndex;
+      workoutId != null &&
+      workoutId == _activeWorkoutId &&
+      exerciseIndex == _activeExerciseIndex;
 
   /// Seconds left on the active exercise (rounded up so it shows 1 until it truly hits 0).
   int get remainingSeconds {
@@ -72,12 +83,11 @@ class WorkoutPresenter {
 
   Future<void> loadWorkoutRoutines() async {
     final fetched = await Workout.fetchWorkout();
-    weightUnit = await Workout.fetchWeightUnit(); 
+    weightUnit = await Workout.fetchWeightUnit();
 
     _workouts
       ..clear()
       ..addAll(fetched);
-
   }
 
   Future<List<LibraryExercise>> loadLibraryExercises() async {
@@ -124,9 +134,17 @@ class WorkoutPresenter {
     if (exercise == null) return;
     exercise.weight = weight;
   }
-// added to update the sets and weights as you go. increase and or decrease them
-  Future<void> updateExerciseDetails(String workoutId, int exerciseIndex, int sets, int? weight) async {
-    final workoutIndex = _workouts.indexWhere((workout) => workout.id == workoutId);
+
+  // added to update the sets and weights as you go. increase and or decrease them
+  Future<void> updateExerciseDetails(
+    String workoutId,
+    int exerciseIndex,
+    int sets,
+    int? weight,
+  ) async {
+    final workoutIndex = _workouts.indexWhere(
+      (workout) => workout.id == workoutId,
+    );
     if (workoutIndex == -1) return;
 
     final workout = _workouts[workoutIndex];
@@ -138,18 +156,35 @@ class WorkoutPresenter {
     exercise.weight = weight;
 
     await Workout.updateExerciseStatus(workoutId, workout.exercises);
-
   }
-// edited this section to include workout groups and exercises
-  Future<void> addWorkout(String workoutType, int duration, {String? workoutGroup, List<Exercise> exercises = const []}) async {
-    String? id = await Workout.addWorkout(workoutType, duration, workoutGroup: workoutGroup, exercises: exercises);
+
+  // edited this section to include workout groups and exercises
+  Future<void> addWorkout(
+    String workoutType,
+    int duration, {
+    String? workoutGroup,
+    List<Exercise> exercises = const [],
+  }) async {
+    String? id = await Workout.addWorkout(
+      workoutType,
+      duration,
+      workoutGroup: workoutGroup,
+      exercises: exercises,
+    );
     if (id == null) return;
 
     _workouts.add(
-      Workout(id: id, workoutType: workoutType, duration: duration, workoutGroup: workoutGroup, exercises: exercises),
+      Workout(
+        id: id,
+        workoutType: workoutType,
+        duration: duration,
+        workoutGroup: workoutGroup,
+        exercises: exercises,
+      ),
     );
   }
-// end section
+
+  // end section
   Future<void> toggleCompleted(String id) async {
     // Finding the local workout by its firestore ID
     final index = _workouts.indexWhere((workout) => workout.id == id);
@@ -159,16 +194,21 @@ class WorkoutPresenter {
 
     final currentStatus = _workouts[index].isCompleted;
 
-    //simple call to backend 
+    //simple call to backend
     await Workout.updateCompletionStatus(id, currentStatus);
 
     // Update local state to match the backend
     _workouts[index].isCompleted = !currentStatus;
   }
-//new section for updating exercise completion status
-  Future<void> updateExerciseCompleted(String workoutId, int exerciseIndex,) async {
 
-    final workoutIndex = _workouts.indexWhere((workout) => workout.id == workoutId);
+  //new section for updating exercise completion status
+  Future<void> updateExerciseCompleted(
+    String workoutId,
+    int exerciseIndex,
+  ) async {
+    final workoutIndex = _workouts.indexWhere(
+      (workout) => workout.id == workoutId,
+    );
     if (workoutIndex == -1) return;
 
     final workout = _workouts[workoutIndex];
@@ -176,19 +216,19 @@ class WorkoutPresenter {
 
     final exercise = workout.exercises[exerciseIndex];
     exercise.isCompleted = !exercise.isCompleted;
-    
+
     await Workout.updateExerciseStatus(workoutId, workout.exercises);
-
   }
-// end section for updating exercise completion status
+  // end section for updating exercise completion status
 
-// section for the likes system
-Future<void> updateLikes(String workoutId) async {
-    final workoutIndex = _workouts.indexWhere((workout) => workout.id == workoutId);
+  // section for the likes system
+  Future<void> updateLikes(String workoutId) async {
+    final workoutIndex = _workouts.indexWhere(
+      (workout) => workout.id == workoutId,
+    );
     if (workoutIndex == -1) return;
 
     if (_likedWorkouts.contains(workoutId)) return;
-    
 
     final newLikes = _workouts[workoutIndex].likes + 1;
 
@@ -198,7 +238,9 @@ Future<void> updateLikes(String workoutId) async {
     _likedWorkouts.add(workoutId);
   }
 
-  bool hasLiked(String workoutId) { return _likedWorkouts.contains(workoutId); }
+  bool hasLiked(String workoutId) {
+    return _likedWorkouts.contains(workoutId);
+  }
 
   Future<void> deleteWorkout(String id) async {
     if (id == _activeWorkoutId) stopTimer();
@@ -210,46 +252,72 @@ Future<void> updateLikes(String workoutId) async {
   int get totalWorkouts => _workouts.length;
 
   int get completedWorkouts => _workouts.where((a) => a.isCompleted).length;
-// for individual exercise completion status(sets)
-  Future<void> updateExerciseStatus(String workoutId, int exerciseIndex, int setIndex) async {
-    int workoutIndex = _workouts.indexWhere((workout) => workout.id == workoutId);
+  // for individual exercise completion status(sets)
+  Future<void> updateExerciseStatus(
+    String workoutId,
+    int exerciseIndex,
+    int setIndex,
+  ) async {
+    int workoutIndex = _workouts.indexWhere(
+      (workout) => workout.id == workoutId,
+    );
     if (workoutIndex == -1) return;
     Workout workout = _workouts[workoutIndex];
 
     Exercise exercise = _workouts[workoutIndex].exercises[exerciseIndex];
-      exercise.completedSets[setIndex] = !exercise.completedSets[setIndex];
+    exercise.completedSets[setIndex] = !exercise.completedSets[setIndex];
 
-      exercise.isCompleted = exercise.completedSets.isNotEmpty &&
-          exercise.completedSets.every((set) => set);
+    exercise.isCompleted =
+        exercise.completedSets.isNotEmpty &&
+        exercise.completedSets.every((set) => set);
 
-          bool wasCompleted = _workouts[workoutIndex].isCompleted;
+    bool wasCompleted = _workouts[workoutIndex].isCompleted;
 
-          workout.isCompleted = workout.exercises.isNotEmpty &&
-          workout.exercises.every((exercise) => exercise.isCompleted);
-    
-    await Workout.updateExerciseStatus(workoutId, _workouts[workoutIndex].exercises);
+    workout.isCompleted =
+        workout.exercises.isNotEmpty &&
+        workout.exercises.every((exercise) => exercise.isCompleted);
+
+    await Workout.updateExerciseStatus(
+      workoutId,
+      _workouts[workoutIndex].exercises,
+    );
 
     if (wasCompleted != workout.isCompleted) {
       await Workout.updateCompletionStatus(workoutId, !workout.isCompleted);
     }
   }
+
   //Routine start/finish
-  void updateSetReps(String workoutId, int exerciseIndex, int setIndex, int? reps) {
+  void updateSetReps(
+    String workoutId,
+    int exerciseIndex,
+    int setIndex,
+    int? reps,
+  ) {
     final exercise = _findWorkout(workoutId)?.exercises[exerciseIndex];
     if (exercise == null) return;
     exercise.setReps[setIndex] = reps;
   }
 
-  void updateSetWeight(String workoutId, int exerciseIndex, int setIndex, double? weight) {
+  void updateSetWeight(
+    String workoutId,
+    int exerciseIndex,
+    int setIndex,
+    double? weight,
+  ) {
     final exercise = _findWorkout(workoutId)?.exercises[exerciseIndex];
     if (exercise == null) return;
     exercise.setWeights[setIndex] = weight;
   }
+
   // Adds an empty set to the end of an exercise for this run of an active routine.
   // Works if all sets had previously been deleted.
   void addSet(String workoutId, int exerciseIndex) {
     final workout = _findWorkout(workoutId);
-    if (workout == null || exerciseIndex < 0 || exerciseIndex >= workout.exercises.length) return;
+    if (workout == null ||
+        exerciseIndex < 0 ||
+        exerciseIndex >= workout.exercises.length)
+      return;
     final exercise = workout.exercises[exerciseIndex];
 
     // Copies into resizable lists so we can add a new set
@@ -259,7 +327,6 @@ Future<void> updateLikes(String workoutId) async {
     exercise.sets += 1;
     exercise.isCompleted = false; // the new set isn't done yet
   }
-
 
   // Removes one set for this iteration of an active routine. On 'finishRoutine', the original set count is restored.
   void removeSet(String workoutId, int exerciseIndex, int setIndex) {
@@ -271,7 +338,8 @@ Future<void> updateLikes(String workoutId) async {
     exercise.setReps = [...exercise.setReps]..removeAt(setIndex);
     exercise.setWeights = [...exercise.setWeights]..removeAt(setIndex);
     exercise.sets -= 1;
-    exercise.isCompleted = exercise.sets > 0 && exercise.completedSets.every((done) => done);
+    exercise.isCompleted =
+        exercise.sets > 0 && exercise.completedSets.every((done) => done);
   }
 
   // Checks for incomplete sets in an active workout.
@@ -282,9 +350,11 @@ Future<void> updateLikes(String workoutId) async {
     var missing = 0;
     for (final exercise in workout.exercises) {
       for (var i = 0; i < exercise.sets; i++) {
-        final done = exercise.completedSets[i] &&
+        final done =
+            exercise.completedSets[i] &&
             (exercise.setReps[i] ?? 0) > 0 &&
-            exercise.setWeights[i] != null; // 0 allowed for bodyweight exercises
+            exercise.setWeights[i] !=
+                null; // 0 allowed for bodyweight exercises
         if (!done) missing++;
       }
     }
@@ -298,6 +368,7 @@ Future<void> updateLikes(String workoutId) async {
     final hasSets = workout.exercises.any((exercise) => exercise.sets > 0);
     return hasSets && incompleteSetCount(workoutId) == 0;
   }
+
   // The routine currently in progress
   Workout? get activeRoutine => _findWorkout(_activeRoutineId);
 
@@ -306,7 +377,9 @@ Future<void> updateLikes(String workoutId) async {
     final workout = _findWorkout(_activeRoutineId);
     if (workout != null) {
       for (var i = 0; i < workout.exercises.length; i++) {
-        workout.exercises[i].resetSets(i < _originalSetCounts.length ? _originalSetCounts[i] : null);
+        workout.exercises[i].resetSets(
+          i < _originalSetCounts.length ? _originalSetCounts[i] : null,
+        );
       }
       await Workout.updateExerciseStatus(workout.id!, workout.exercises);
 
@@ -322,7 +395,8 @@ Future<void> updateLikes(String workoutId) async {
   void startRoutine(String workoutId) {
     _activeRoutineId = workoutId;
     _routineStartedAt = DateTime.now();
-    _originalSetCounts = _findWorkout(workoutId)?.exercises.map((e) => e.sets).toList() ?? [];
+    _originalSetCounts =
+        _findWorkout(workoutId)?.exercises.map((e) => e.sets).toList() ?? [];
   }
 
   //Saves routine data to completed routines collection and resets active routine
@@ -330,13 +404,23 @@ Future<void> updateLikes(String workoutId) async {
     final workout = _findWorkout(_activeRoutineId);
     final startedAt = _routineStartedAt;
     if (workout == null || startedAt == null) return false;
-    if (!isRoutineReady(workout.id!)) return false; //safety check
+    if (!isRoutineReady(workout.id!)) return false;
 
-    final savedId = await Workout.saveCompletedWorkout(workout, startedAt, weightUnit);
+    final savedId = await Workout.saveCompletedWorkout(
+      workout,
+      startedAt,
+      weightUnit,
+    );
     if (savedId == null) return false;
-    // Reset the exercises to their original set counts if changed during an active routine.
+
+    // write exercise logs to users/{uid}/exercise_logs BEFORE resetSets wipes setReps/setWeights
+    await _exerciseLogRepository.addRoutineLogs(workout);
+
+    // now reset the routine template back to its default set counts
     for (var i = 0; i < workout.exercises.length; i++) {
-      workout.exercises[i].resetSets(i < _originalSetCounts.length ? _originalSetCounts[i] : null);
+      workout.exercises[i].resetSets(
+        i < _originalSetCounts.length ? _originalSetCounts[i] : null,
+      );
     }
 
     await Workout.updateExerciseStatus(workout.id!, workout.exercises);
@@ -362,7 +446,8 @@ Future<void> updateLikes(String workoutId) async {
   int _nextTimedIndex(Workout workout, int from) {
     for (var i = from; i < workout.exercises.length; i++) {
       final exercise = workout.exercises[i];
-      if (!exercise.isCompleted && (exercise.durationSeconds ?? 0) > 0) return i;
+      if (!exercise.isCompleted && (exercise.durationSeconds ?? 0) > 0)
+        return i;
     }
     return -1;
   }
@@ -383,7 +468,10 @@ Future<void> updateLikes(String workoutId) async {
   /// Starts (or restarts) the timer for one exercise. Any other running timer is stopped.
   void startExerciseTimer(String workoutId, int exerciseIndex) {
     final workout = _findWorkout(workoutId);
-    if (workout == null || exerciseIndex < 0 || exerciseIndex >= workout.exercises.length) return;
+    if (workout == null ||
+        exerciseIndex < 0 ||
+        exerciseIndex >= workout.exercises.length)
+      return;
 
     final seconds = workout.exercises[exerciseIndex].durationSeconds;
     if (seconds == null || seconds <= 0) return;
@@ -417,7 +505,10 @@ Future<void> updateLikes(String workoutId) async {
     final workoutId = _activeWorkoutId;
     final index = _activeExerciseIndex;
     final workout = _findWorkout(workoutId);
-    if (workoutId == null || index == null || workout == null || index >= workout.exercises.length) {
+    if (workoutId == null ||
+        index == null ||
+        workout == null ||
+        index >= workout.exercises.length) {
       stopTimer();
       return;
     }
@@ -493,5 +584,17 @@ Future<void> updateLikes(String workoutId) async {
     _endTime = null;
     _pausedRemaining = null;
     onTimerTick?.call();
+  }
+
+  Future<bool> quickLogRoutine(String workoutId) async {
+    final workout = _findWorkout(workoutId);
+    if (workout == null || workout.exercises.isEmpty) return false;
+
+    try {
+      await _exerciseLogRepository.addRoutineLogs(workout);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }

@@ -83,6 +83,7 @@ abstract class ExerciseLogRepository {
   Future<void> deleteExerciseLog(String logId);
   Future<List<ExerciseLog>> getLogsSince(DateTime cutoff);
   Future<List<ExerciseLog>> getAllLogs();
+  Future<void> addRoutineLogs(Workout workout, {DateTime? loggedAt});
 }
 
 class FirestoreExerciseLogRepository implements ExerciseLogRepository {
@@ -161,5 +162,52 @@ class FirestoreExerciseLogRepository implements ExerciseLogRepository {
     final snapshot = await _logsRef.orderBy('loggedAt', descending: true).get();
 
     return snapshot.docs.map((doc) => ExerciseLog.fromFirestore(doc)).toList();
+  }
+
+  @override
+  Future<void> addRoutineLogs(Workout workout, {DateTime? loggedAt}) async {
+    final effectiveDate = loggedAt ?? DateTime.now();
+    final batch = _firestore.batch();
+
+    for (final exercise in workout.exercises) {
+      final libId = exercise.libraryExerciseId;
+      if (libId == null || libId.isEmpty) continue;
+
+      // Count completed sets (or fall back to all sets if quick-logged without active mode)
+      final hasAnyChecked = exercise.completedSets.any((done) => done);
+
+      for (int i = 0; i < exercise.sets; i++) {
+        if (hasAnyChecked && !exercise.completedSets[i]) continue;
+
+        final reps = exercise.setReps[i] ?? (hasAnyChecked ? null : 1);
+        final weight = exercise.setWeights[i] ?? exercise.weight?.toDouble();
+        final durationMins = exercise.durationSeconds != null
+            ? (exercise.durationSeconds! / 60.0) / exercise.sets
+            : null;
+
+        // Skip sets with no recorded metrics
+        if ((reps ?? 0) <= 0 &&
+            (weight ?? 0) <= 0 &&
+            (durationMins ?? 0) <= 0) {
+          continue;
+        }
+
+        final docRef = _logsRef.doc();
+        batch.set(docRef, {
+          'libraryExerciseId': libId,
+          'exerciseName': exercise.name,
+          'category': null,
+          'primaryMuscles': const <String>[],
+          'loggedAt': Timestamp.fromDate(effectiveDate),
+          'sets': 1,
+          'reps': reps,
+          'weight': weight,
+          'distance': null,
+          'durationMinutes': durationMins,
+        });
+      }
+    }
+
+    await batch.commit();
   }
 }
