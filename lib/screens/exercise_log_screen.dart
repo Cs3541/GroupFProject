@@ -22,6 +22,7 @@ class _ExerciseLogScreenState extends State<ExerciseLogScreen>
   List<LibraryExercise> _exerciseLibrary = [];
   List<MetricGoal> _metricGoals = [];
   List<ExerciseLog> _exerciseLogs = [];
+  List<Workout> _routines = [];
 
   @override
   void initState() {
@@ -64,6 +65,12 @@ class _ExerciseLogScreenState extends State<ExerciseLogScreen>
   void displayGoalSuggestions(List<MetricGoal> goals) {
     if (!mounted) return;
     setState(() => _metricGoals = goals);
+  }
+
+  @override
+  void displayRoutines(List<Workout> routines) {
+    if (!mounted) return;
+    setState(() => _routines = routines);
   }
 
   @override
@@ -566,40 +573,101 @@ class _ExerciseLogScreenState extends State<ExerciseLogScreen>
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _exerciseLogs.isEmpty
-          ? const Center(
-              child: Text('No exercises logged yet. Tap + to start.'),
-            )
-          : RefreshIndicator(
-              onRefresh: () => _presenter.loadExercises(),
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: _exerciseLogs.length,
-                itemBuilder: (context, index) {
-                  final log = _exerciseLogs[index];
-                  return Dismissible(
-                    key: Key(log.id),
-                    direction: DismissDirection.endToStart,
-                    background: Container(
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: 20),
-                      color: Colors.red,
-                      child: const Icon(Icons.delete, color: Colors.white),
-                    ),
-                    onDismissed: (_) => _presenter.deleteExerciseLog(log.id),
-                    child: Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: ListTile(
-                        title: Text(
-                          log.exerciseName,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(_formatLogSummary(log)),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_routines.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Text(
+                      'Quick-Log Routine',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Colors.grey[700],
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                  SizedBox(
+                    height: 44,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _routines.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final routine = _routines[index];
+                        return ActionChip(
+                          avatar: routine.likes > 0
+                              ? const Icon(
+                                  Icons.favorite,
+                                  size: 16,
+                                  color: Colors.pinkAccent,
+                                )
+                              : const Icon(Icons.bolt, size: 16),
+                          label: Text(routine.workoutType),
+                          onPressed: () async {
+                            await _presenter.logRoutine(routine);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Logged "${routine.workoutType}" to goals!',
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  const Divider(height: 16),
+                ],
+                Expanded(
+                  child: _exerciseLogs.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'No exercises logged yet. Tap + to start.',
+                          ),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: () => _presenter.loadExercises(),
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: _exerciseLogs.length,
+                            itemBuilder: (context, index) {
+                              final log = _exerciseLogs[index];
+                              return Dismissible(
+                                key: Key(log.id),
+                                direction: DismissDirection.endToStart,
+                                background: Container(
+                                  alignment: Alignment.centerRight,
+                                  padding: const EdgeInsets.only(right: 20),
+                                  color: Colors.red,
+                                  child: const Icon(
+                                    Icons.delete,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                onDismissed: (_) =>
+                                    _presenter.deleteExerciseLog(log.id),
+                                child: Card(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  child: ListTile(
+                                    title: Text(
+                                      log.exerciseName,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    subtitle: Text(_formatLogSummary(log)),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                ),
+              ],
             ),
     );
   }

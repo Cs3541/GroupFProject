@@ -13,6 +13,7 @@ class ExerciseLogPresenter {
   List<LibraryExercise> _exercises = [];
   List<MetricGoal> _goals = [];
   List<ExerciseLog> _logs = [];
+  List<Workout> _routines = [];
 
   ExerciseLogPresenter(
     ExerciseLogView view,
@@ -26,16 +27,26 @@ class ExerciseLogPresenter {
       final libraryFuture = _exerciseLogRepository.getExerciseLibrary();
       final goalsFuture = _goalsRepository.fetchMetricGoals();
       final logsFuture = _exerciseLogRepository.getAllLogs();
+      final routinesFuture = Workout.fetchWorkout();
 
-      await Future.wait([libraryFuture, goalsFuture, logsFuture]);
+      await Future.wait([
+        libraryFuture,
+        goalsFuture,
+        logsFuture,
+        routinesFuture,
+      ]);
 
       _exercises = await libraryFuture;
       _goals = await goalsFuture;
       _logs = await logsFuture;
+      _routines =
+          (await routinesFuture).where((r) => r.exercises.isNotEmpty).toList()
+            ..sort((a, b) => b.likes.compareTo(a.likes));
 
       _view?.displayExerciseLibrary(_exercises);
       _view?.displayRecentLogs(_logs);
       _view?.displayGoalSuggestions(_goals);
+      _view?.displayRoutines(_routines);
     } catch (e) {
       _view?.showError("Loading error: $e");
     } finally {
