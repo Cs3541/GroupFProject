@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../presenters/workout_presenter.dart';
 // only the library search widget; both files have a WorkoutRoutineScreen class
@@ -89,9 +90,11 @@ class _WorkoutRoutineScreenState extends State<WorkoutRoutineScreen> {
           );
           return;
         }
-        messenger.showSnackBar(const SnackBar(
-          content: Text('Photo is too large to save. Try a different one.'),
-        ));
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Photo is too large to save. Try a different one.'),
+          ),
+        );
       } catch (e) {
         messenger.showSnackBar(
           const SnackBar(content: Text('Could not add photo. Try again.')),
@@ -593,18 +596,21 @@ class _WorkoutRoutineScreenState extends State<WorkoutRoutineScreen> {
                       onPressed: !presenter.isRoutineReady(workout.id!)
                           ? null
                           : () async {
-                              final saved = await presenter.finishRoutine();
+                              final savedId = await presenter.finishRoutine();
                               if (!context.mounted) return;
                               setState(() {});
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    saved
+                                    savedId != null
                                         ? 'Workout Saved!'
                                         : 'Could not save workout.',
                                   ),
                                 ),
                               );
+                              if (savedId != null) {
+                                await _offerRoutinePhoto(savedId);
+                              }
                             },
                     ),
                     if (!presenter.isRoutineReady(workout.id!))
@@ -748,6 +754,15 @@ class _WorkoutRoutineScreenState extends State<WorkoutRoutineScreen> {
                   }).toList(),
                 ],
               ),
+            ),
+          ),
+
+          IconButton(
+            icon: const Icon(Icons.browse_gallery_rounded),
+            tooltip: 'View past workouts',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PastWorkoutsScreen()),
             ),
           ),
 
