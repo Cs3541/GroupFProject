@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../widgets/calendar_strip_widget.dart';
 import '../presenters/calendar_presenter.dart';
 import '../widgets/main_widget.dart';
+import '../presenters/workout_streak_presenter.dart';
 import '../models/date_model.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -15,6 +16,23 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final CalendarPresenter _calendarPresenter = CalendarPresenter();
+  final WorkoutStreakPresenter _workoutStreakPresenter = WorkoutStreakPresenter();
+
+  @override
+  void initState() {
+    super.initState();
+    _workoutStreakPresenter.onStreakUpdated = () {
+      if (!mounted) return;
+      setState(() {});
+    };
+    _workoutStreakPresenter.startListening();
+  }
+
+  @override
+  void dispose() {
+    _workoutStreakPresenter.stopListening();
+    super.dispose();
+  }
   final WorkoutDatesRepository _datesRepo = FirestoreWorkoutDatesRepository();
 
   WorkoutDates _workoutDates = const WorkoutDates.empty();
@@ -42,7 +60,24 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard')),
+      appBar: AppBar(title: const Text('Dashboard'),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 16.0),
+          child: Row(
+            children: [
+              const Icon(Icons.whatshot, color: Colors.orange),
+              const SizedBox(width: 4),
+              Text(
+                '${_workoutStreakPresenter.currentStreak}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+
+            ],
+          ),
+        ),
+      ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: ListView(

@@ -17,6 +17,7 @@ class WorkoutRoutineScreen extends StatefulWidget {
 class _WorkoutRoutineScreenState extends State<WorkoutRoutineScreen> {
   final WorkoutPresenter presenter = WorkoutPresenter();
   bool _isLoading = true;
+  StateSetter? _customTimerDialogSetState;
 
   String? _selectedWorkoutFilter;
   String _search = '';
@@ -37,6 +38,12 @@ class _WorkoutRoutineScreenState extends State<WorkoutRoutineScreen> {
 @override
 void initState() {
   super.initState();
+
+  presenter.onCustomTimerTick = () {
+    if (!mounted) return;
+    setState(() {});
+      _customTimerDialogSetState?.call(() {});
+  };
   _loadWorkoutRoutines();
 }
 
@@ -585,6 +592,89 @@ void initState() {
     setState(() {});
   }
 
+  void _showCustomTimerDialog() {
+    final minutesController = TextEditingController();
+    final secondsController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            _customTimerDialogSetState = setDialogState;
+            final remaining = presenter.customRemainingSeconds;
+
+            return AlertDialog(
+              title: const Text('Custom Timer'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (remaining > 0) ...[
+                    Text(
+                      WorkoutPresenter.formatSeconds(remaining),
+                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 16),
+                    
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          icon: Icon(presenter.isCustomTimerPaused ? Icons.play_arrow : Icons.pause),
+                          onPressed: () {
+                            if (presenter.isCustomTimerPaused) {
+                              presenter.resumeCustomTimer();
+                            } else {
+                              presenter.pauseCustomTimer();
+                            }
+
+                          },
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.stop),
+                          onPressed: () {
+                            presenter.stopCustomTimer();
+                            setDialogState(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    TextField(
+                      controller: minutesController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Minutes'),
+                    ),
+                    TextField(
+                      controller: secondsController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Seconds'),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        final minutes = int.tryParse(minutesController.text) ?? 0;
+                        final seconds = int.tryParse(secondsController.text) ?? 0;
+                        presenter.startCustomTimer(minutes * 60 + seconds);
+                        setDialogState(() {});
+                      },
+                      child: const Text('Start Timer'),
+                    ),
+                ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Close'),
+                ),
+              ],
+            );
+          }
+        );
+      }
+    );
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -607,6 +697,11 @@ void initState() {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: _buildRoutineContents(activeRoutine),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _showCustomTimerDialog,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.timer),
       ),
     );
     }

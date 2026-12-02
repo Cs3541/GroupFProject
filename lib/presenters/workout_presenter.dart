@@ -23,6 +23,10 @@ class WorkoutPresenter {
   int? _activeExerciseIndex;
   DateTime? _endTime;
   Duration? _pausedRemaining;
+  Timer? _customTimer;
+  DateTime? _customEndTime;
+  Duration? _customPausedRemaining;
+  void Function()? onCustomTimerTick;
 
   /// Called whenever the timer changes so the view can rebuild.
   void Function()? onTimerTick;
@@ -501,5 +505,67 @@ Future<void> updateLikes(String workoutId) async {
     _endTime = null;
     _pausedRemaining = null;
     onTimerTick?.call();
+  }
+
+  void startCustomTimer(int seconds) {
+    if (seconds <= 0) return;
+    _customTimer?.cancel();
+    _customPausedRemaining = null;
+    _customEndTime = DateTime.now().add(Duration(seconds: seconds));
+    _startCustomTimerTicking();
+    onCustomTimerTick?.call();
+  }
+
+  void _startCustomTimerTicking() {
+    _customTimer?.cancel();
+    _customTimer = Timer.periodic(const Duration(milliseconds: 250), (timer) {
+      if (customRemainingSeconds <= 0) {
+        timer.cancel();
+        _customTimer = null;
+      } 
+        onCustomTimerTick?.call();
+    },
+      
+    );
+  }
+
+  int get customRemainingSeconds {
+    final Duration remaining;
+    if (_customPausedRemaining != null) {
+      remaining = _customPausedRemaining!;
+    } else if (_customEndTime != null) {
+      remaining = _customEndTime!.difference(DateTime.now());
+    } else {
+      return 0;
+    }
+    if (remaining.isNegative) return 0;
+    return (remaining.inMilliseconds / 1000).ceil();
+  }
+
+  bool get isCustomTimerPaused => _customPausedRemaining != null;
+
+  void pauseCustomTimer() {
+    if (_customEndTime == null || _customPausedRemaining != null) return;
+    _customTimer?.cancel();
+    _customTimer = null;
+    final remaining = _customEndTime!.difference(DateTime.now());
+    _customPausedRemaining = remaining.isNegative ? Duration.zero : remaining;
+    onCustomTimerTick?.call();
+  }
+
+  void resumeCustomTimer() {
+    if (_customPausedRemaining == null) return;
+    _customEndTime = DateTime.now().add(_customPausedRemaining!);
+    _customPausedRemaining = null;
+    _startCustomTimerTicking();
+    onCustomTimerTick?.call();
+  }
+
+  void stopCustomTimer() {
+    _customTimer?.cancel();
+    _customTimer = null;
+    _customEndTime = null;
+    _customPausedRemaining = null;
+    onCustomTimerTick?.call();
   }
 }
