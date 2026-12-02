@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import '../models/workout_model.dart';
 import '../models/exercise_log_model.dart';
@@ -399,8 +401,9 @@ class WorkoutPresenter {
         _findWorkout(workoutId)?.exercises.map((e) => e.sets).toList() ?? [];
   }
 
-  //Saves routine data to completed routines collection and resets active routine
-  Future<bool> finishRoutine() async {
+  //Saves routine data to completed routines collection and resets active routine.
+  //Returns the id of the saved completed workout, or null if it wasn't saved.
+  Future<String?> finishRoutine() async {
     final workout = _findWorkout(_activeRoutineId);
     final startedAt = _routineStartedAt;
     if (workout == null || startedAt == null) return false;
@@ -431,7 +434,12 @@ class WorkoutPresenter {
     }
     _activeRoutineId = null;
     _routineStartedAt = null;
-    return true;
+    return savedId;
+  }
+
+  // Attaches an optional photo (JPEG bytes) to a completed workout saved by finishRoutine.
+  Future<bool> attachRoutinePhoto(String completedWorkoutId, Uint8List photoBytes) {
+    return Workout.attachPhotoToCompletedWorkout(completedWorkoutId, base64Encode(photoBytes));
   }
 
   // ---------------- exercise timer controls ----------------

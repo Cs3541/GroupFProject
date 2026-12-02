@@ -5,6 +5,7 @@ import '../presenters/workout_presenter.dart';
 import '../views/workout_routine_view.dart'
     show ExerciseLibrarySearch, ExerciseDetailScreen;
 import '../models/workout_model.dart';
+import 'past_workouts_screen.dart';
 
 class WorkoutRoutineScreen extends StatefulWidget {
   const WorkoutRoutineScreen({super.key});
@@ -57,6 +58,88 @@ class _WorkoutRoutineScreenState extends State<WorkoutRoutineScreen> {
         ),
       );
     }
+  }
+
+  // After a routine is saved, lets the user take or attach an optional photo for it.
+  // The sheet only closes for good once a photo is saved or the user taps Skip.
+  // Backing out of the camera/gallery (or a failed save) brings the sheet back.
+  Future<void> _offerRoutinePhoto(String completedWorkoutId) async {
+    while (mounted) {
+      final source = await _showRoutinePhotoSheet();
+      if (source == null || !mounted) return; // Skip
+
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        // Downscaled and compressed so the photo fits inside the Firestore document.
+        final picked = await ImagePicker().pickImage(
+          source: source,
+          maxWidth: 800,
+          maxHeight: 800,
+          imageQuality: 60,
+        );
+        if (picked == null) continue; // user backed out of the camera/gallery
+
+        final attached = await presenter.attachRoutinePhoto(
+          completedWorkoutId,
+          await picked.readAsBytes(),
+        );
+        if (attached) {
+          messenger.showSnackBar(
+            const SnackBar(content: Text('Photo added to workout!')),
+          );
+          return;
+        }
+        messenger.showSnackBar(const SnackBar(
+          content: Text('Photo is too large to save. Try a different one.'),
+        ));
+      } catch (e) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Could not add photo. Try again.')),
+        );
+      }
+    }
+  }
+
+  // Returns the chosen source, or null when the user taps Skip.
+  // The back button, tapping outside and dragging down can't close it.
+  Future<ImageSource?> _showRoutinePhotoSheet() {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (sheetContext) => PopScope(
+        canPop: false,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16.0),
+                child: Text(
+                  'Add a photo to this workout?',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_camera),
+                title: const Text('Take photo'),
+                onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library),
+                title: const Text('Choose from library'),
+                onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.close),
+                title: const Text('Skip'),
+                onTap: () => Navigator.pop(sheetContext),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _showEditExerciseDialog(
